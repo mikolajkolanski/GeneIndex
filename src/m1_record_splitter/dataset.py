@@ -1,10 +1,16 @@
 from PIL import Image
 from tqdm import tqdm
+import h5py
+import pickle as pkl
+from pathlib import Path
+import numpy as np
 
 import torch
 from torch.utils.data import Dataset
 from torchvision.transforms import v2
 from torchvision import tv_tensors
+
+from src.m0_ae.encoder import MAEEncoder
 
 IMG_W = 1920
 IMG_H = 1600
@@ -71,3 +77,50 @@ class ScanDataset(Dataset):
         }
     def __len__(self):
         return self.len
+    
+class BackboneFeatureExtract(Dataset):
+    def __init__(self, feat_file_path: Path, labs_file_path: Path, dataset=None, encoder: MAEEncoder=None, device='cpu', override=False):
+        self.feat_file_path = feat_file_path
+        self.labs_file_path = labs_file_path
+        self.labels = []
+
+        if not self.feat_file_path.exists() or override:
+            assert encoder is not None, 'Encoder must not be empty to generate dataset.'
+            assert dataset is not None, 'Dataset must not be empty to generate dataset.'
+
+            with torch.no_grad():
+                feats = encoder(dataset[0][0].unsqueeze(0).to(encoder)).squeeze(0)  # [N, 384, 32, 32]
+                d_model, feats_h, feats_w = feats.size()
+
+            with h5py.File(self.feat_file_path, "w") as f:
+                dst = f.create_dataset(
+                    'features', 
+                    shape=(self.len, d_model, feats_h, feats_w), 
+                    dtype=np.float32,
+                    chunks=(1, d_model, feats_h, feats_w)
+                )
+
+                for z, (img, labs) in enumerate(tqdm(dataset, total=len(dataset))):
+                    self.labels.append(labs)
+
+                    with torch.no_grad():
+                        feats = encoder(img.unsqueeze(0).to(device), mask_perc=0).squeeze(0).cpu()  
+                    del img
+
+                    dst[z] = feats
+
+            pkl.dump(self.labels, self.labs_file_path.open('wb'))
+        else:
+            self.labels = pkl.load(self.labs_file_path.open('rb'))
+
+        self.file = h5py.File(self.feat_file_path, "r")
+    def __getitem__(self, idx):
+        return tv_tensors.Image(self.file['features'][idx]), {
+            "boxes": tv_tensors.BoundingBoxes(self.labels[idx]['boxes'], format="XYXY", canvas_size=(IMG_H,IMG_W)),
+            "labels": torch.tensor(self.labels[idx]['labels'])
+        }
+    
+    def __len__(self):
+        return len(self.labels)
+    def __delete__(self, instance):
+        self.file.close()

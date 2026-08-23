@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from sklearn.decomposition import PCA
 
 import torch
 import torch.nn.functional as F
@@ -107,9 +108,11 @@ def filter_rcnn_targets(targets, min_size=1.0):
 def feats_to_img(feats):
     Fdim, W, H = feats.shape
     feats_flat = feats.permute(1,2,0).reshape(-1, Fdim)
-    csim = F.cosine_similarity(feats[:, 66:100, 20:80].mean(dim=(-1,-2)).unsqueeze(0), feats_flat, dim=1).reshape(1,W,H)
+    # csim = F.cosine_similarity(feats[:, 66:100, 20:80].mean(dim=(-1,-2)).unsqueeze(0), feats_flat, dim=1).reshape(1,W,H)
+    feats_flat_pca = torch.from_numpy(PCA(n_components=1).fit_transform(feats_flat))
+    feats_pca = feats_flat_pca.reshape(W, H, 1).permute(2,0,1)
 
-    return csim
+    return feats_pca
 
 def scale_targs(targs, factor, inplace=False):
     if not inplace:
