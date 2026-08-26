@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from copy import deepcopy
+import re
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -10,7 +11,20 @@ import torch
 import torch.nn.functional as F
 from torchvision import tv_tensors
 
-def read_labels(images_path:Path, labels_file_path:Path|None=None):
+from src.u1_downloader.labs_tools import get_img_id_from_labels
+from src.u1_downloader.images_downloader import _get_download_url, _download_img_from_url_and_save
+
+
+def _get_img_id_from_filename(filename):
+    found = re.findall(r"gid([a-zA-Z0-9]+)-sgid([a-zA-Z0-9]+)-vol(\d+)-name([a-zA-Z0-9-]+).jpg", filename)
+    assert len(found) == 1, filename
+    gid, sgid, vol, name = found[0]
+
+    # print(gid, sgid, vol, name)
+    return gid, sgid, vol, name
+
+
+def read_dataset(images_path:Path, labels_file_path:Path|None=None):
     if labels_file_path is None:
         labels_file_path = images_path / '0_labels.json'
 
@@ -20,9 +34,13 @@ def read_labels(images_path:Path, labels_file_path:Path|None=None):
     imgs = []   
 
     for k,v in labs_json.items():
-        if len(v['regions']) == 0:
-            continue
-        imgs.append(images_path / v['filename'])
+        img_path = images_path / v['filename']
+        if not img_path.exists():
+            gid,sgid,vol,name = _get_img_id_from_filename(v['filename'])
+
+            _download_img_from_url_and_save(_get_download_url(gid, sgid, vol, name), img_path)
+            print('Downloaded ', img_path)
+        imgs.append(img_path)
         l = []
 
         try:

@@ -12,3 +12,4 @@ src/m0_ae/dataset
 *.pkl
 *.safetensors
 *.h5
+src/m1_record_splitter/dataset/*/*.jpg
