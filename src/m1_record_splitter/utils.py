@@ -97,7 +97,7 @@ def filter_rcnn_targets(targets, min_size=1.0):
     for target in targets:
         boxes = target.get('boxes')
         
-        if boxes is None or len(boxes) == 0:
+        if boxes is None or len(boxes) == 0 or boxes.size(-1)==0:
             filtered_targets.append(target)
             continue
             

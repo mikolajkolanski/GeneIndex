@@ -71,10 +71,25 @@ class ScanDataset(Dataset):
 
         img_t = image_pre_trans(img)
 
+        boxes = torch.tensor(
+            [i[0:4] for i in labs],
+            dtype=torch.float32
+        ).reshape(-1, 4)
+
+        labels = torch.tensor(
+            [1 if i[-1] is None else 2 for i in labs],
+            dtype=torch.int64
+        )
+
         return tv_tensors.Image(img_t), {
-            "boxes": tv_tensors.BoundingBoxes([i[0:4] for i in labs], format="XYXY", canvas_size=(IMG_H,IMG_W)),
-            "labels": torch.tensor([1 if i[-1] is None else 2 for i in labs])
+            "boxes": tv_tensors.BoundingBoxes(
+                boxes,
+                format="XYXY",
+                canvas_size=(IMG_H, IMG_W)
+            ),
+            "labels": labels
         }
+    
     def __len__(self):
         return self.len
     
