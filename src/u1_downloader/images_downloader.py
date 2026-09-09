@@ -9,6 +9,7 @@ from PIL import Image
 from tqdm import tqdm
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
+import numpy as np
 
 from src.types import *
 
@@ -135,7 +136,8 @@ def download_volume(path, gid:GID,sgid:SGID,vol:VOL,percentage=1):
 
     filenames = get_filenames(gid,sgid,vol)
     if percentage != 1:
-        filenames = pd.Series(filenames).sample(math.ceil(len(filenames)*percentage))
+        selected = np.random.random(len(filenames)) < percentage
+        filenames = pd.Series(filenames).sample(selected.sum())
 
     with ThreadPoolExecutor(max_workers=30) as executor:
         futures = {executor.submit(_download_img_from_url_and_save, _get_download_url(gid,sgid,vol,filename), path + '/' + f'gid{gid}-sgid{sgid}-vol{vol}-name{filename}.jpg'): filename for filename in filenames}
@@ -159,4 +161,7 @@ def download_group(path, gid:GID,percentage=1):
 if __name__=='__main__':
     # download_subgroup(3856,3530)
     # gids = get_all_gids()
+    # for gid in pd.Series(gids).sample(50):
+    #     download_group('datasets/full_scans_random_new_1perc', gid, percentage=0.01)
+
     pass
