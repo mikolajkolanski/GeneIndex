@@ -1,5 +1,4 @@
 .venv/
-.vscode/
 data/
 datasets/
 __pycache__/
