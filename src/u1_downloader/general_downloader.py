@@ -4,6 +4,7 @@ from functools import partial
 
 import requests
 from bs4 import BeautifulSoup
+from typing import Any
 
 
 logging.basicConfig(level=logging.INFO, filename="logs.log", filemode="a",
@@ -11,7 +12,7 @@ logging.basicConfig(level=logging.INFO, filename="logs.log", filemode="a",
 
 MAXRETRIES = 3
 
-def get(url,delay=3,bs=False) -> BeautifulSoup | any:
+def get(url,delay=3,bs=False) -> BeautifulSoup | Any:
     for att in range(MAXRETRIES):
         if att!=0:
             time.sleep(delay)
