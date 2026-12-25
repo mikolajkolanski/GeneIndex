@@ -60,7 +60,7 @@ def fetch_bbox_from_sy_id(gid:GID,sgid:SGID,vol:VOL,sy_id,percentage=1):
                 result = future.result()
 
                 if result is not None:
-                    data_combined.extend(result)
+                    data_combined.append(result) # append because we want image bboxs grouped together
             
                 t.set_postfix_str(f'Downloaded {len(data_combined)} bboxes')
                 t.update(1)

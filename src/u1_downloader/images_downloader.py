@@ -90,6 +90,12 @@ def get_filenames(gid:GID,sgid:SGID,vol:VOL = 1) -> list[str]:
 def _get_download_url(gid:GID,sgid:SGID,vol:VOL,filename):
     url = f'https://skanoteka.genealodzy.pl/index.php?op=pg&id={gid}&se=&sy={sgid}&kt={vol}&plik={filename}.jpg&x=0&y=0'
     r = requests.get(url)
+
+    # Check if maybe no volume
+    if r.status_code==404 and vol==1:
+        url = f'https://skanoteka.genealodzy.pl/index.php?op=pg&id={gid}&se=&sy={sgid}&kt=&plik={filename}.jpg&x=0&y=0'
+        r = requests.get(url)
+
     if r.status_code != 200:
         print('Status code',r.status_code)
     soup = BeautifulSoup(r.text,features="html.parser")

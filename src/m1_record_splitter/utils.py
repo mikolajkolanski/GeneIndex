@@ -59,7 +59,43 @@ def read_dataset(images_path:Path, labels_file_path:Path|None=None):
                         rec['shape_attributes']['height'],
                         int(rec['region_attributes'].get('act_num')) if rec['region_attributes'].get('act_num') else None])
         except Exception as e:
-            raise Exception(k)
+            raise Exception(e)
+        labs.append(l)
+    return labs,imgs
+
+def read_vbbox_dataset(images_path:Path, vbbox_dump_path:Path|None=None):
+    if vbbox_dump_path is None:
+        vbbox_dump_path = images_path / 'vbbox_dump.json'
+
+    vbbox_json = json.load(vbbox_dump_path.open())
+
+    labs = []
+    imgs = []   
+
+    for data in vbbox_json:
+        gid,sgid,vol,filename = data[0]['gid'], data[0]['sgid'], data[0]['vol'], data[0]['filename']
+        img_filename = f'gid{gid}-sgid{sgid}-vol{vol}-name{filename}.jpg'
+
+        img_path = images_path / img_filename
+        if not img_path.exists():
+            _download_img_from_url_and_save(_get_download_url(gid,sgid,vol,filename), img_path)
+            print('Downloaded ', img_path)
+        imgs.append(img_path)
+        l = []
+
+        try:
+            for rec in data:
+                assert rec['x'] >0
+                assert rec['y'] >0
+                assert rec['width'] >0
+                assert rec['height'] >0
+                l.append([rec['x'],
+                        rec['y'],
+                        rec['width'],
+                        rec['height'],
+                        None]) # No act num boxes
+        except Exception as e:
+            raise Exception(e)
         labs.append(l)
     return labs,imgs
 
@@ -149,5 +185,3 @@ def targs_to_bboxes(targs: list[dict], canvas_size):
     return [{'boxes': tv_tensors.BoundingBoxes(targs[i]['boxes'], format='XYXY', canvas_size=canvas_size),
             'labels': targs[i]['labels']}
             for i in range(len(targs))]
-        
-
