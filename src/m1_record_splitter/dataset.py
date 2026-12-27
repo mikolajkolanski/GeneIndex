@@ -104,13 +104,13 @@ class BackboneFeatureExtract(Dataset):
             assert dataset is not None, 'Dataset must not be empty to generate dataset.'
 
             with torch.no_grad():
-                feats = encoder(dataset[0][0].unsqueeze(0).to(encoder)).squeeze(0)  # [N, 384, 32, 32]
+                feats = encoder(dataset[0][0].unsqueeze(0).to(device)).squeeze(0)  # [N, 384, 32, 32]
                 d_model, feats_h, feats_w = feats.size()
 
             with h5py.File(self.feat_file_path, "w") as f:
                 dst = f.create_dataset(
                     'features', 
-                    shape=(self.len, d_model, feats_h, feats_w), 
+                    shape=(len(dataset), d_model, feats_h, feats_w), 
                     dtype=np.float32,
                     chunks=(1, d_model, feats_h, feats_w)
                 )

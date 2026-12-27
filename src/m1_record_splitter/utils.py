@@ -43,8 +43,8 @@ def read_dataset(images_path:Path, labels_file_path:Path|None=None):
         imgs.append(img_path)
         l = []
 
-        try:
-            for rec in v['regions']:
+        for rec in v['regions']:
+            try:
                 assert rec['shape_attributes']['name'] == 'rect'
                 
                 assert rec['shape_attributes']['x'] >0
@@ -57,9 +57,9 @@ def read_dataset(images_path:Path, labels_file_path:Path|None=None):
                         rec['shape_attributes']['y'],
                         rec['shape_attributes']['width'],
                         rec['shape_attributes']['height'],
-                        int(rec['region_attributes'].get('act_num')) if rec['region_attributes'].get('act_num') else None])
-        except Exception as e:
-            raise Exception(e)
+                        int(rec['region_attributes'].get('act_num')) if rec['region_attributes'].get('act_num').isdigit()  else None])
+            except Exception as e:
+                print(f'Error loading',rec)
         labs.append(l)
     return labs,imgs
 
