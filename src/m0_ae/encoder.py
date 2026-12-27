@@ -67,8 +67,12 @@ class MAEEncoder(nn.Module):
             p_emb = p + self.posenc_interp
                                            
         p_emb = p_emb.flatten(-2).permute(0,2,1) # [N, seqlem, d_model]
-
-        rand = torch.rand(x.size(0), seqlen, device=x.device)
+        
+        if not self.training: # Randomize only when masked
+            rand = torch.arange(seqlen,device=x.device).expand(x.size(0),-1)
+        else:
+            rand = torch.rand(x.size(0), seqlen, device=x.device)
+        
         shuffle_idx = rand.argsort(dim=1)
         idx_keep = shuffle_idx[:, 0:math.ceil((1-mask_perc)*seqlen)]
         idx_restore = shuffle_idx.argsort(dim=1)
