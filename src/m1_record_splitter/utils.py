@@ -13,6 +13,7 @@ from torchvision import tv_tensors
 
 from src.u1_downloader.labs_tools import get_img_id_from_labels
 from src.u1_downloader.images_downloader import _get_download_url, _download_img_from_url_and_save
+from src.m1_record_splitter.box import Box
 
 
 def _get_img_id_from_filename(filename):
@@ -45,23 +46,46 @@ def read_dataset(images_path:Path, labels_file_path:Path|None=None):
 
         for rec in v['regions']:
             try:
-                assert rec['shape_attributes']['name'] == 'rect'
+                shape_attr = rec['shape_attributes']
+                reg_attr = rec['region_attributes']
+                assert shape_attr['name'] == 'rect'
                 
-                assert rec['shape_attributes']['x'] >0
-                assert rec['shape_attributes']['y'] >0
-                assert rec['shape_attributes']['width'] >0
-                assert rec['shape_attributes']['height'] >0
+                assert shape_attr['x'] >0
+                assert shape_attr['y'] >0
+                assert shape_attr['width'] >0
+                assert shape_attr['height'] >0
 
-                # assert rec['region_attributes'].get('act_num')
-                l.append([rec['shape_attributes']['x'],
-                        rec['shape_attributes']['y'],
-                        rec['shape_attributes']['width'],
-                        rec['shape_attributes']['height'],
-                        int(rec['region_attributes'].get('act_num')) if rec['region_attributes'].get('act_num').isdigit()  else None])
+                # Read act and year labels
+                act_num,year_num = None,None
+                if reg_attr.get('act_num') and reg_attr['act_num'].isdigit():
+                    act_num = int(reg_attr['act_num'])
+                if reg_attr.get('year_num') and reg_attr['year_num'].isdigit():
+                    year_num = int(reg_attr['year_num'])
+
+                # Determine box class
+                box_class = 0
+                if act_num:
+                    box_class=1
+                elif year_num:
+                    box_class=2
+
+                if year_num:
+                    continue # TODO: Skip years for now, include at some time
+                
+                l.append(Box(
+                    x1=shape_attr['x'],
+                    y1=shape_attr['y'],
+                    x2=shape_attr['x'] + shape_attr['width'],
+                    y2=shape_attr['y'] + shape_attr['height'],
+                    box_class=box_class,
+                    act_num=act_num,
+                    year=year_num,
+                ))
             except Exception as e:
-                print(f'Error loading',rec)
+                print(f'Error loading',rec,':',e)
         labs.append(l)
     return labs,imgs
+
 
 def read_vbbox_dataset(images_path:Path, vbbox_dump_path:Path|None=None):
     if vbbox_dump_path is None:
@@ -89,11 +113,16 @@ def read_vbbox_dataset(images_path:Path, vbbox_dump_path:Path|None=None):
                 assert rec['y'] >0
                 assert rec['width'] >0
                 assert rec['height'] >0
-                l.append([rec['x'],
-                        rec['y'],
-                        rec['width'],
-                        rec['height'],
-                        None]) # No act num boxes
+
+                l.append(Box(
+                    x1=rec['x'],
+                    y1=rec['y'],
+                    x2=rec['x'] + rec['width'],
+                    y2=rec['y'] + rec['height'],
+                    box_class=0, # volunteers only label whole records (class 0)
+                    act_num=None,
+                    year=None,
+                ))
         except Exception as e:
             raise Exception(e)
         labs.append(l)
@@ -126,6 +155,7 @@ def show_bbox(img, targs,targs2=None,console=True,ret_fig=False):
 
     if ret_fig:
         return fig
+
         
 def filter_rcnn_targets(targets, min_size=1.0):
     filtered_targets = []

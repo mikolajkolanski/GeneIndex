@@ -4,6 +4,7 @@ import h5py
 import pickle as pkl
 from pathlib import Path
 import numpy as np
+import copy
 
 import torch
 from torch.utils.data import Dataset
@@ -33,18 +34,17 @@ class ScanDatasetPreload(Dataset):
 
             scale_x = IMG_W/iw
             scale_y = IMG_H/ih
-            labs = [[x,y,x+w,y+h,act] for [x,y,w,h,act] in labs]
-            labs = [[x1*scale_x,y1*scale_y,x2*scale_x,y2*scale_y,act] for [x1,y1,x2,y2,act] in labs]
+
+            labs = map(lambda box:box.scale(scale_x,scale_y), labs) # Scale to image size
 
             img_t = image_pre_trans(img)
             self.images.append(img_t)
             self.labels.append(labs)
-        
 
     def __getitem__(self,idx):
         return tv_tensors.Image(self.images[idx]), {
-            "boxes": tv_tensors.BoundingBoxes([i[0:4] for i in self.labels[idx]], format="XYXY", canvas_size=(IMG_H,IMG_W)),
-            "labels": torch.tensor([1 if i[-1] is None else 2 for i in self.labels[idx]])
+            "boxes": tv_tensors.BoundingBoxes([[box.x1,box.y1,box.x2,box.y2] for box in self.labels[idx]], format="XYXY", canvas_size=(IMG_H,IMG_W)),
+            "labels": torch.tensor([box.box_class+1 for box in self.labels[idx]])
         }
     def __len__(self):
         return len(self.images)
@@ -66,18 +66,18 @@ class ScanDataset(Dataset):
 
         scale_x = IMG_W/iw
         scale_y = IMG_H/ih
-        labs = [[x,y,x+w,y+h,act] for [x,y,w,h,act] in self.labels[idx]]
-        labs = [[x1*scale_x,y1*scale_y,x2*scale_x,y2*scale_y,act] for [x1,y1,x2,y2,act] in labs]
+
+        labs = map(lambda box:box.scale(scale_x,scale_y), self.labels[idx]) # Scale to image size
 
         img_t = image_pre_trans(img)
 
         boxes = torch.tensor(
-            [i[0:4] for i in labs],
+            [[box.x1,box.y1,box.x2,box.y2] for box in labs],
             dtype=torch.float32
         ).reshape(-1, 4)
 
         labels = torch.tensor(
-            [1 if i[-1] is None else 2 for i in labs],
+            [box.box_class+1 for box in labs], # '+1' because 0 is background
             dtype=torch.int64
         )
 
@@ -132,7 +132,7 @@ class BackboneFeatureExtract(Dataset):
     def __getitem__(self, idx):
         return tv_tensors.Image(self.file['features'][idx]), {
             "boxes": tv_tensors.BoundingBoxes(self.labels[idx]['boxes'], format="XYXY", canvas_size=(IMG_H,IMG_W)),
-            "labels": torch.tensor(self.labels[idx]['labels'])
+            "labels": self.labels[idx]['labels'].clone()
         }
     
     def __len__(self):
