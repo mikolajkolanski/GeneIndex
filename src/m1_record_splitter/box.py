@@ -16,7 +16,7 @@ class Box:
         return self.x2-self.x1
 
     @property
-    def heigth(self):
+    def height(self):
         return self.y2-self.y1
 
     def scale(self, scale_x,scale_y) -> "Box":

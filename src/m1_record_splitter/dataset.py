@@ -35,7 +35,7 @@ class ScanDatasetPreload(Dataset):
             scale_x = IMG_W/iw
             scale_y = IMG_H/ih
 
-            labs = map(lambda box:box.scale(scale_x,scale_y), labs) # Scale to image size
+            labs = [box.scale(scale_x,scale_y) for box in labs] # Scale to image size
 
             img_t = image_pre_trans(img)
             self.images.append(img_t)
@@ -67,7 +67,7 @@ class ScanDataset(Dataset):
         scale_x = IMG_W/iw
         scale_y = IMG_H/ih
 
-        labs = map(lambda box:box.scale(scale_x,scale_y), self.labels[idx]) # Scale to image size
+        labs = [box.scale(scale_x,scale_y) for box in self.labels[idx]] # Scale to image size
 
         img_t = image_pre_trans(img)
 
